@@ -1,0 +1,33 @@
+#!/bin/sh
+# /etc/rc.sysinit - Minimal sequential boot loader
+
+mount -o remount,rw,suid /
+
+
+for script in /etc/init.d/[0-9]*; do
+    if [ -x "$script" ]; then
+        echo "Starting ${script##*/}..."
+        "$script" start
+    fi
+done
+
+
+#echo "Checking filesystems..."
+# fsck -A -a
+
+# Mount internal drives mapped by your fstab partitions
+mount -a
+swapon -a
+
+# Set local hostname identification without needing external binaries
+echo "corelinux" > /proc/sys/kernel/hostname
+ip link set up dev lo
+
+# Ensure the seat group exists (if you haven't already created it in your rootfs)
+# groupadd -r seat 2>/dev/null
+
+#echo "Starting seat management daemon..."
+# Run seatd, tell it to allow access to the 'seat' group, and background it (&)
+# seatd -g seat &
+
+echo "=== CoreLinux Userland Active ==="

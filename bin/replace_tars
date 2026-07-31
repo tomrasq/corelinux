@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+
+PORTS_DIR="ports/X11"
+
+if [ ! -d "$PORTS_DIR" ]; then
+    echo "Error: Directory '$PORTS_DIR' not found. Run this from corelinux root." >&2
+    exit 1
+fi
+
+for pkg_dir in "$PORTS_DIR"/*; do
+    [ -d "$pkg_dir" ] || continue
+    
+    pkg_name=$(basename "$pkg_dir")
+
+    # Look for any non-normalized tarball (ignoring existing source.tar.*)
+    for archive in "$pkg_dir"/*; do
+        case "$archive" in
+            *"source.tar."*) continue ;; # Skip already normalized tarballs
+            *.tar.xz|*.tar.gz|*.tar.bz2|*.tgz)
+                filename=$(basename "$archive")
+                ext="${filename#*.tar.}"
+                [ "$ext" = "$filename" ] && ext="tgz" # handle .tgz case
+
+                # Extract version string (matches numbers, dots, dashes, e.g. 2.18.2)
+                version=$(echo "$filename" | sed -E 's/.*-([0-9]+\.[0-9]+(\.[0-9]+)?(-[a-zA-Z0-9]+)?)\.tar\..*/\1/')
+
+                # Fallback extraction if naming pattern differs
+                if [ "$version" = "$filename" ]; then
+                    version=$(echo "$filename" | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?')
+                fi
+
+                # Save version safety file
+                echo "$version" > "$pkg_dir/VER"
+                
+                # Standardize tarball name
+                mv "$archive" "$pkg_dir/source.tar.$ext"
+
+                echo "[$pkg_name] -> source.tar.$ext (Version: $version saved to VER)"
+                ;;
+        esac
+    done
+done

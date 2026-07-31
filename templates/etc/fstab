@@ -1,0 +1,22 @@
+# Static information about the filesystems.
+# See fstab(5) for details.
+
+# <file system> <dir> <type> <options> <dump> <pass>
+# /dev/nvme0n1p3 LABEL=root
+#UUID=4362e9bf-6992-4edc-be32-2c996c193961	/         	ext4      	rw,relatime	0 1
+
+# corelinux /dev/nvme0n1p6
+UUID=ce209c8a-706f-4f0a-b1fc-76e773591866	/         	ext4      	rw,relatime	0 1
+
+# /dev/nvme0n1p5
+UUID=6ada07b4-11c5-43bc-b8ce-440d19c710b6	/home     	ext4      	rw,relatime	0 2
+
+# /dev/nvme0n1p1 LABEL=ESP
+UUID=866E-8F0F      	/boot     	vfat      	rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,utf8,errors=remount-ro	0 2
+
+# /dev/nvme0n1p4 LABEL=var
+UUID=d9f7465a-0cb0-41d8-b198-2b261e917ec8	/var      	ext4      	rw,relatime	0 2
+
+# /dev/nvme0n1p2 LABEL=swap
+UUID=2f1f4dc9-284b-404f-93aa-aa93a01622e8	none      	swap      	defaults  	0 0
+

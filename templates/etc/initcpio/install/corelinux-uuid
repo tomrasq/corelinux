@@ -1,0 +1,15 @@
+#!/bin/bash
+
+build() {
+    # Ensure busybox's blkid is available in the initramfs
+    add_binary blkid
+    
+    # Add our custom runtime hook script to the initramfs
+    add_runscript
+}
+
+help() {
+    cat <<HELPEOF
+Parses root=UUID= from /proc/cmdline and resolves it to a physical device node using blkid.
+HELPEOF
+}

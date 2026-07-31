@@ -1,0 +1,61 @@
+#!/bin/sh
+
+mk_users_dir () {
+    user_dir="/run/user"
+	mkdir -p "$user_dir"
+    chmod 0755 "$user_dir"
+
+    while IFS=: read -r _ _ uid gid _ _ _; do
+        # Suppress errors on integer test in case of weird/blank lines in /etc/passwd
+        if [ "$uid" -ge 1000 ] 2>/dev/null && [ "$uid" -lt 60000 ] 2>/dev/null; then
+            dir="$user_dir/$uid"
+            if [ ! -d "$dir" ]; then
+                mkdir -p "$dir"
+                chown "$uid:$gid" "$dir"
+                chmod 0700 "$dir"
+            fi
+        fi
+    done < /etc/passwd
+}
+
+mount_tmp_dirs () {
+    # mount core pseudo-filesystems first
+    mount -t proc proc /proc 2>/dev/null || true
+    mount -t sysfs sysfs /sys 2>/dev/null || true
+    mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+
+    # create mountpoints inside the newly mounted /dev
+    mkdir -p /dev/pts /dev/shm
+
+    # mount sub-filesystems onto the newly created directories
+    mount -t devpts devpts /dev/pts -o mode=0620,gid=5 2>/dev/null || true
+    mount -t tmpfs tmpfs /dev/shm -o mode=1777 2>/dev/null || true
+
+    # create the user directory
+    mk_users_dir
+}
+
+umount_tmp_dirs () {
+    # Unmount in reverse order
+    umount /dev/shm 2>/dev/null || true
+    umount /dev/pts 2>/dev/null || true
+    umount /dev     2>/dev/null || true
+    umount /sys     2>/dev/null || true
+    umount /proc    2>/dev/null || true
+}
+
+case "$1" in
+    start)
+        mount_tmp_dirs
+        ;;
+    stop)
+        echo "Unmounting tmpfs"
+        umount_tmp_dirs
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}"
+        exit 1
+        ;;
+esac
+
+exit 0

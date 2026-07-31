@@ -1,0 +1,27 @@
+mkdir -p ports/x11
+
+PACKAGES="xorgproto xcb-proto xtrans libpthread-stubs spirv-headers \
+libpng expat freetype fontconfig pixman mtdev libevdev libpciaccess \
+libdrm spirv-tools libXau libXdmcp libxcb libX11 libXext libXfixes \
+libXrender libXft libXrandr libXi libXcursor libXinerama libXxf86vm \
+libxshmfence libICE libSM libXt libXpm libXmu libXaw libfontenc \
+libXfont2 xkeyboard-config libxkbfile libxkbcommon xkbcomp libinput \
+mesa libglvnd libepoxi libxcvt xlibre-xserver xf86-input-libinput \
+xrdb xauth xinit xterm"
+
+for pkg in $PACKAGES; do
+  mkdir -p "$pkg"
+  cat <<EOF > "$pkg/BUILD"
+#!/bin/sh
+# ports/x11/$pkg/
+
+PKG_NAME="$pkg"
+PKG_VERSION="x.x.x"
+
+build () {}
+
+package() {}
+EOF
+done
+
+echo "done"

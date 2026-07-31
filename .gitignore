@@ -1,0 +1,6 @@
+__src
+__staging
+install.map
+*.tar.*
+dist/
+iso/

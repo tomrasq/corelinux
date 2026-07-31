@@ -1,0 +1,9 @@
+grub-install \
+  --target=x86_64-efi \
+  --efi-directory=/boot \
+  --boot-directory=/boot \
+  --bootloader-id=corelinux \
+  --modules="part_gpt fat ext2 normal configfile search search_fs_uuid linux" \
+  --no-nvram \
+  --recheck \
+  --debug

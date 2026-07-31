@@ -1,0 +1,70 @@
+#!/bin/sh
+set -e
+
+cmd="$1"
+
+ACTION="unpack"
+if [ "$2" = "clean" ]; then
+    ACTION="clean"
+fi
+
+PACKAGES=$(find . -maxdepth 1 -type d -not -name "." -exec basename {} \;)
+
+unpack_pkg() {
+    pkg="$1"
+    dir="$(resolve_ports_dir "$pkg")/$pkg"
+    src_dir="__src"
+
+    # Verify the directory actually exists in our tree
+    if [ ! -d "$dir" ]; then
+        echo "--> [$dir]: Directory not found in ports/. Skipping."
+        continue
+    fi
+
+    cd "$dir"
+    mkdir "$src_dir"
+
+    TARBALL=$(ls *.tar.* 2>/dev/null | head -n 1)
+
+    if [ -z "$TARBALL" ]; then
+        echo "--> [$dir]: No tarball found. Skipping."
+        cd ..
+        continue
+    fi
+
+    if [ "$ACTION" = "clean" ]; then
+        echo "Cleaning source tree in $dir..."
+        # Loop through everything in the package folder
+        for item in *; do
+            # If it's not a tarball, blow it away safely
+            case "$item" in
+                *.tar.gz|*.tar.xz|*.tar.bz2) ;;
+                *) rm -rf "$item" ;;
+            esac
+        done
+        cd ..
+    else
+        echo "Unpacking $TARBALL..."
+        tar -xf "$TARBALL" -C "$src_dir" --strip-components=1
+
+        # Dynamically find the newly unpacked directory name
+        SRC_DIR=$(find . -maxdepth 1 -type d ! -name "." | head -n 1)
+
+        cd ../..
+    fi
+}
+
+unpack_all() {
+    for dir in $PACKAGES; do
+        unpack_pkg "$dir"
+    done
+}
+
+case "$cmd" in
+    all)
+        unpack_all
+        ;;
+    *)
+        unpack_pkg "$cmd"
+        ;;
+esac

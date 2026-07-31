@@ -1,0 +1,32 @@
+#!/bin/sh
+
+pkg="$1"
+pkg_path="ports/$pkg"
+
+if [ ! -d "$pkg_path" ]; then
+    mkdir -p "$pkg_path"
+fi
+
+cat << EOF > $pkg_path/BUILD
+#!/bin/sh
+# ports/$pkg/BUILD
+
+PKG_NAME="$pkg"
+PKG_VERSION=""
+
+build() (
+    ./configure \\
+        --prefix=/usr \\
+        --sysconfdir=/etc \\
+        --localstatedir=/var \\
+        --disable-static
+
+    make
+)
+
+package() (
+    make DESTDIR="\$PKG_DEST" install
+)
+EOF
+
+cat $pkg_path/BUILD

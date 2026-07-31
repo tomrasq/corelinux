@@ -1,0 +1,65 @@
+#!/bin/sh
+set -e
+
+#DESTDIR="/home/tomrasq/dev/corelinux/dist"
+#DESTDIR="/mnt/corelinux"
+DESTDIR="/"
+PORT_ROOT="/home/tomrasq/dev/corelinux/ports"
+
+cmd="$1"
+pkg="$2"
+
+install_pkg() {
+    p="$1"
+    map="$PORT_ROOT/$p/install.map"
+    staging="$PORT_ROOT/$p/__staging"
+
+    [ ! -f "$map" ] && echo "--> Error: No map for $p. Build first." && exit 1
+
+    echo "===> Installing $p..."
+    # -a keeps permissions/timestamps; -L follows target symlinks in DESTDIR
+    cp -a --no-preserve=ownership "$staging/." "$DESTDIR/"
+    echo "--> $p installed."
+}
+
+uninstall_pkg() {
+    p="$1"
+    map="$PORT_ROOT/$p/install.map"
+    
+    [ ! -f "$map" ] && echo "--> Error: No map for $p. Nothing to remove." && exit 1
+
+    echo "===> Uninstalling $p..."
+    while read -r file; do
+        target="$DESTDIR/$file"
+        [ -f "$target" -o -h "$target" ] && rm -f "$target"
+        [ -d "$target" ] && rmdir "$target" 2>/dev/null || true
+    done < "$map"
+    # rm -f "$map"
+    echo "--> $p removed."
+}
+
+case "$cmd" in
+    all) 
+        for p in */ ; do
+            p=${p%/}
+            echo "Checking directory: $p" # Add this
+            if [ -f "$PORT_ROOT/$p/install.map" ]; then
+                echo "Found map for $p, installing..." # Add this
+                install_pkg "$p"
+            fi
+        done 
+        ;;
+    rm)  
+        if [ "$pkg" = "all" ]; then
+            for p in */ ; do
+                p=${p%/}
+                if [ -f "$PORT_ROOT/$p/install.map" ]; then
+                    uninstall_pkg "$p"
+                fi
+            done
+        else
+            uninstall_pkg "$pkg"
+        fi
+        ;;
+    *)   install_pkg "$cmd" ;;
+esac

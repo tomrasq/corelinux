@@ -1,0 +1,20 @@
+# /etc/inittab - Minimal CoreLinux configuration
+
+# Set the default runlevel to multi-user mode
+id:3:initdefault:
+
+# Run system initialization first
+si::sysinit:/etc/rc.sysinit
+
+# What to do when changing to runlevel 0 or 6
+l0:0:wait:/etc/rc.shutdown
+l6:6:wait:/etc/rc.shutdown
+
+# Set up standard local virtual terminals (TTYs)
+tty1:3:respawn:/sbin/agetty --noclear tty1 9600 linux
+tty2:3:respawn:/sbin/agetty tty2 9600 linux
+tty3:3:respawn:/sbin/agetty tty3 9600 linux
+tty4:3:respawn:/sbin/agetty tty4 9600 linux
+
+# Trap Ctrl+Alt+Del to reboot cleanly via init signals
+ca::ctrlaltdel:/sbin/telinit 6

@@ -1,0 +1,33 @@
+#!/bin/sh
+
+start_udev_daemon () {
+    # Start the daemon as a background process
+    /usr/sbin/udevd --daemon
+
+    # Trigger hardware events for devices already detected by the kernel
+    #/usr/bin/udevadm trigger --type=subsystems --action=add
+    /usr/bin/udevadm trigger --type=devices --action=add
+
+    # Wait for all events to be processed before proceeding--
+    # activate if needed, not required though
+    #/usr/bin/udevadm settle
+}
+
+stop_udev_daemon () {
+    # Tell udevd to exit cleanly
+    /usr/bin/udevadm control --exit 2>/dev/null || killall udevd 2>/dev/null
+}
+
+case "$1" in
+    start)
+        start_udev_daemon
+        ;;
+    stop)
+        echo "Stopping udev"
+        stop_udev_daemon
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}"
+        exit 1
+        ;;
+esac

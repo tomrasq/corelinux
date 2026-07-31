@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+# Define directories relative to your environment
+CORE_ROOT=$(realpath ".")
+DIST_DIR="$CORE_ROOT/dist"
+TEMPLATES_DIR="$CORE_ROOT/templates"
+
+if [ ! -d "$DIST_DIR" ]; then
+    echo "Error: Staging directory $DIST_DIR does not exist. Run your build scripts first."
+    exit 1
+fi
+
+if [ ! -d "$TEMPLATES_DIR" ]; then
+    echo "Error: Templates directory not found at $TEMPLATES_DIR"
+    exit 1
+fi
+
+echo "=== Phase 1: Deploying Templates to Staging Area ==="
+# Recursively copy all custom configurations and scripts directly into dist/
+cp -R "$TEMPLATES_DIR/"* "$DIST_DIR/"
+
+echo "=== Phase 2: Calibrating File Permissions inside Staging Area ==="
+# Ensure the sequential boot script is executable
+chmod +x "$DIST_DIR/etc/rc.sysinit"
+
+# Strict permissions for secure identity layers
+chmod 600 "$DIST_DIR/etc/shadow"
+
+echo "=== Staging Complete! Your 'dist/' directory is now a valid RootFS ==="

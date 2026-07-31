@@ -1,0 +1,27 @@
+#!/bin/sh
+# check_empty_maps.sh
+
+PORT_ROOT="$(pwd)"
+
+echo "=== Searching for empty install.map files ==="
+found_empty=0
+
+# Loop through all directories containing an install.map file
+for map in */install.map; do
+    # Ensure the file actually exists (handles cases where no maps exist at all)
+    [ -f "$map" ] || continue
+
+    # Check if the file size is 0 bytes
+    if [ ! -s "$map" ]; then
+        pkg_name=$(dirname "$map")
+        echo "  [EMPTY] -> $pkg_name"
+        found_empty=1
+    fi
+done
+
+if [ "$found_empty" -eq 0 ]; then
+    echo "Success! No empty install.map files found."
+else
+    echo "============================================="
+    echo "Run ./build.sh <pkg> on the above after fixing DESTDIR=\"\$PKG_DEST\""
+fi

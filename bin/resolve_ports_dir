@@ -1,0 +1,19 @@
+#!/bin/sh
+# bin/cl-resolve
+target="$1"
+PORTS_DIR="${PORTS_DIR:-$(pwd)/ports}"
+
+# direct match
+if [ -d "$PORTS_DIR/$target" ]; then
+    echo "$PORTS_DIR"
+    exit 0
+fi
+
+# subdir match (e.g. ports/x11/libX11)
+match=$(find "$PORTS_DIR" -maxdepth 2 -mindepth 2 -type d -name "$target" 2>/dev/null | head -n 1)
+if [ -n "$match" ]; then
+    dirname "$match"
+    exit 0
+fi
+
+exit 1

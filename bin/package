@@ -1,0 +1,52 @@
+#!/bin/sh
+set -e
+
+cmd="$1"
+
+PREFIX=/usr
+
+CORELINUX_DIST="/home/tomrasq/dev/corelinux/dist"
+
+export STAGING_DIR="$(pwd)/__staging__"
+
+purge_la_files() {
+    # Search for and remove .la files inside all package staging directories
+    find . -mindepth 2 -maxdepth 3 -type f -name "*.la" -path "*/__staging__/*" -delete
+}
+
+build_package () {
+    dir="$1"
+
+    [ ! -f "$dir/BUILD" ] && echo "--> Error: $dir/BUILD missing." && exit 1
+    . "./$dir/BUILD"
+
+    echo "===> Packaging: $PKG_NAME"
+    cd "$dir"
+    PKG_ROOT="$(pwd)"
+
+    # Assume extract.sh happened
+    EXTRACTED_DIR=$(find . -maxdepth 1 -type d -name "$PKG_NAME*" | head -n 1)
+
+    echo "Extracted dir: $EXTRACTED_DIR"
+    cd "$EXTRACTED_DIR"
+
+    PKG_STAGING_DIR="$PKG_ROOT/__staging__"
+    rm -rf "$PKG_STAGING_DIR" && mkdir -p "$PKG_STAGING_DIR"
+
+    export PKG_DEST="$PKG_STAGING_DIR"
+    package
+
+    # Generate map
+    (cd "$PKG_STAGING_DIR" && find . -mindepth 1 -depth | sed 's|^\./||') > "$PKG_ROOT/install.map"
+
+    echo "===> Staged $PKG_NAME in $PKG_STAGING_DIR"
+    cd ../..
+}
+
+if [ ! -z "$cmd" ]; then
+    echo "Picked $cmd"
+    build_package "$cmd"
+    purge_la_files
+else
+    echo "No package selected"
+fi

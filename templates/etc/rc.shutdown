@@ -1,0 +1,25 @@
+#!/bin/sh
+
+echo "Sending SIGTERM to all processes..."
+killall5 -15 2>/dev/null
+sleep 1
+
+echo "Sending SIGKILL to remaining processes..."
+killall5 -9 2>/dev/null
+
+echo "Unmounting filesystems..."
+mount -o remount,ro / 2>/dev/null
+
+# Enable the Magic SysRq interface in the kernel
+echo 1 > /proc/sys/kernel/sysrq
+
+# Read the target runlevel determined by SysVinit
+RUNLEVEL=$(runlevel | awk '{print $2}')
+
+if [ "$RUNLEVEL" = "6" ]; then
+    echo "Triggering immediate hardware reboot..."
+    echo b > /proc/sysrq-trigger
+else
+    echo "Triggering immediate hardware poweroff..."
+    echo o > /proc/sysrq-trigger
+fi

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Core logic inside your cl-build driver or fetch engine
+
+if [ -z $1 ]; then
+    echo "Provide the package name"
+    exit 1
+fi
+
+fetch_package() {
+    pkg="$1"
+    ports_dir="$(resolve_ports_dir "$pkg")"
+
+    echo "Ports dir $ports_dir, $pkg"
+
+    pkg_dir="$ports_dir/$pkg"
+
+    # Source the package variables
+    if [ ! -f "$pkg_dir/BUILD" ]; then
+        echo "Error: No BUILD recipe in $pkg_dir" >&2
+        return 1
+    fi
+    . "$pkg_dir/BUILD"
+
+    local target="$pkg_dir/source.tar.xz"
+
+    # Don't re-download if it already exists
+    if [ -f "$target" ]; then
+        echo "[$PKG_NAME] Local source already exists, skipping download."
+        return 0
+    fi
+
+    echo "[$PKG_NAME] Fetching $PKG_URL..."
+    
+    if curl --fail \
+            --location \
+            --retry 3 \
+            --retry-delay 2 \
+            --connect-timeout 10 \
+            --progress-bar \
+            --show-error \
+            --user-agent "Mozilla/5.0 (X11; Linux x86_64)" \
+            -o "$target" \
+            "$PKG_URL"; then
+        echo "[$PKG_NAME] Successfully downloaded."
+    else
+        echo "[$PKG_NAME] ERROR: Failed to fetch $PKG_URL" >&2
+        rm -f "$target"
+        return 1
+    fi
+}
+
+fetch_package "$1"

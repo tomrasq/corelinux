@@ -1,0 +1,26 @@
+#!/bin/sh
+
+# Set target path
+export TARGET="./dist"
+
+# Create the top-level standard hierarchy
+mkdir -p "$TARGET"/{dev,proc,sys,run,tmp,mnt,home,root,boot,usr,var,etc}
+
+# Create the inner hierarchy
+mkdir -p "$TARGET/usr"/{bin,sbin,lib,lib64,local}
+mkdir -p "$TARGET/var"/{log,tmp}
+
+# Setup modern "merged-usr" symlinks
+ln -sf "usr/bin" "$TARGET/bin"
+ln -sf "usr/sbin" "$TARGET/sbin"
+ln -sf "usr/lib" "$TARGET/lib"
+ln -sf "usr/lib" "$TARGET/lib64"
+
+mkdir "$TARGET/lib/modules"
+
+# Link /var/run to the modern /run tmpfs
+# ln -sf "../run" "$TARGET/var/run"
+
+# Set correct permissions for /tmp and /root
+# chmod 1777 "$TARGET/tmp"
+# chmod 700 "$TARGET/root"
