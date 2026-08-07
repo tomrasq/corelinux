@@ -16,18 +16,21 @@ build() (
         make distclean
     fi
 
+    # CLEAR host LDFLAGS that point to /usr/lib
+    unset LDFLAGS
+
     ../configure \
             --prefix=/usr \
-            --libdir=/lib \
             --with-shared \
             --with-termlib \
             --enable-widec \
-            --enable-versioned-syms \
+            --with-versioned-syms \
             --enable-pc-files \
             --without-debug \
-            CFLAGS="-fPIC"
+            CFLAGS="-O2 -fPIC" \
+            CXXFLAGS="-O2 -fPIC"
 
-    make CFLAGS="-fPIC" -j$(nproc)
+    make CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC"
 )
 
 package() (

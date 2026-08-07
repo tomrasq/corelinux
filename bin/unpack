@@ -24,10 +24,10 @@ unpack_pkg() {
     cd "$dir"
     mkdir "$src_dir"
 
-    TARBALL=$(ls *.tar.* 2>/dev/null | head -n 1)
+    ARCHIVE=$(ls *.tar.* *.zip 2>/dev/null | head -n 1)
 
-    if [ -z "$TARBALL" ]; then
-        echo "--> [$dir]: No tarball found. Skipping."
+    if [ -z "$ARCHIVE" ]; then
+        echo "--> [$dir]: No archive found. Skipping."
         cd ..
         continue
     fi
@@ -45,7 +45,22 @@ unpack_pkg() {
         cd ..
     else
         echo "Unpacking $TARBALL..."
-        tar -xf "$TARBALL" -C "$src_dir" --strip-components=1
+        mkdir -p "$src_dir"
+
+        case "$ARCHIVE" in
+            *.zip)
+                # Unpack zip to a temp dir, then move contents to strip top component
+                TMP_DIR=$(mktemp -d)
+                unzip -q "$ARCHIVE" -d "$TMP_DIR"
+                # Move contents of the single top-level folder into $src_dir
+                cp -r "$TMP_DIR"/*/* "$src_dir"/ 2>/dev/null || cp -r "$TMP_DIR"/* "$src_dir"/
+                rm -rf "$TMP_DIR"
+                ;;
+            *)
+                # Standard tar extraction
+                tar -xf "$ARCHIVE" -C "$src_dir" --strip-components=1
+                ;;
+        esac
 
         # Dynamically find the newly unpacked directory name
         SRC_DIR=$(find . -maxdepth 1 -type d ! -name "." | head -n 1)

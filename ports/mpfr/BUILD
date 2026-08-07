@@ -1,28 +1,16 @@
 #!/bin/sh
-# ports/mpfr//BUILD
+# ports/mpfr/BUILD
 
 PKG_NAME="mpfr"
-PKG_VERSION=""
+PKG_VERSION="4.2.2"
 
 build() (
-    if [ -d build ]; then
-        rm -rf build
-    fi
+    ./configure \
+        --prefix=/usr
 
-    mkdir -p build
-    cd build
-
-    ../configure \
-        --host=x86_64-corelinux-linux-gnu \
-        --prefix=/usr \
-        --sysconfdir=/etc \
-        --localstatedir=/var \
-        --disable-static
-
-    make -j$(nproc)
+    make
 )
 
 package() (
-    cd build
     make DESTDIR="$PKG_DEST" install
 )
