@@ -1,0 +1,155 @@
+#!/bin/bash
+
+CORELINUX_ROOT=$(pwd)
+INITFS_ROOT="$CORELINUX_ROOT/initramfs"
+
+export PATH="/bin:/sbin:/usr/bin:/usr/sbin:$PATH"
+
+OUTPUT_IMG="/boot/initramfs-corelinux-new.img"
+
+# Check for --install flag (Must be run with root/doas privileges)
+if [ "$1" = "--install" ]; then
+    if [ ! -d "$INITFS_ROOT" ]; then
+        echo "Error: Staging directory $INITFS_ROOT does not exist."
+        echo "Run 'mkinitfs' without flags first!"
+        exit 1
+    fi
+
+    echo "Creating static device nodes in staging tree..."
+    mknod -m 600 "$INITFS_ROOT/dev/console" c 5 1 2>/dev/null || true
+    mknod -m 666 "$INITFS_ROOT/dev/null" c 1 3 2>/dev/null || true
+    mknod -m 620 "$INITFS_ROOT/dev/tty1" c 4 1 2>/dev/null || true
+
+    echo "Packing initramfs to $OUTPUT_IMG..."
+    (cd "$INITFS_ROOT" && find . -print0 | cpio --null --create --format=newc | zstd -19 > "$OUTPUT_IMG")
+    
+    if [ $? -eq 0 ]; then
+        echo "Successfully installed $OUTPUT_IMG!"
+    else
+        echo "Failed to write $OUTPUT_IMG"
+        exit 1
+    fi
+    exit 0
+fi
+
+BINARIES=(
+    bash
+    cat
+    grep
+    mkdir
+    sleep
+    mount
+    umount
+    switch_root
+    udevd
+    udevadm
+    e2fsck
+)
+
+# Clean and recreate staging tree
+rm -rf "$INITFS_ROOT"
+mkdir -p "$INITFS_ROOT"/{bin,sbin,dev,etc,lib,mnt,proc,sys,run,usr/bin,usr/sbin}
+
+# Create merged-usr and lib64 relative symlinks
+ln -sf lib "$INITFS_ROOT/lib64"
+ln -sf ../lib "$INITFS_ROOT/usr/lib"
+
+copy_with_libs() {
+    local bin="$1"
+    local bin_path
+
+    bin_path=$(command -v "$bin" 2>/dev/null)
+    [ -z "$bin_path" ] && echo "Executable $bin not found!" && return 1
+
+    echo "Copying $bin_path"
+    
+    # Mirror real binary path (e.g. /sbin/udevd -> initramfs/sbin/udevd)
+    local dest_bin_dir="$INITFS_ROOT$(dirname "$bin_path")"
+    mkdir -p "$dest_bin_dir"
+    cp -L "$bin_path" "$dest_bin_dir/"
+
+    # Create RELATIVE symlink in /bin if binary lives in /sbin
+    if [ "$(dirname "$bin_path")" != "/bin" ]; then
+        mkdir -p "$INITFS_ROOT/bin"
+        ln -sf "../sbin/$bin" "$INITFS_ROOT/bin/$bin"
+    fi
+
+    # Resolve dynamic shared dependencies including ld-linux
+    ldd "$bin_path" 2>/dev/null | awk '{print $1 " " $3}' | grep -o '/lib[^ ]*' | while read -r lib; do
+        if [ -f "$lib" ]; then
+            local dir_path="$INITFS_ROOT$(dirname "$lib")"
+            mkdir -p "$dir_path"
+            cp -L "$lib" "$dir_path/" 2>/dev/null || true
+        fi
+    done
+}
+
+echo "Populating initramfs binaries and libraries..."
+
+for bin in "${BINARIES[@]}"; do
+    copy_with_libs "$bin"
+done
+
+# Ensure explicit copy of dynamic linkers
+[ -f /lib64/ld-linux-x86-64.so.2 ] && cp -L /lib64/ld-linux-x86-64.so.2 "$INITFS_ROOT/lib/" 2>/dev/null || true
+[ -f /lib/ld-linux-x86-64.so.2 ] && cp -L /lib/ld-linux-x86-64.so.2 "$INITFS_ROOT/lib/" 2>/dev/null || true
+
+# Ensure /bin/sh symlink exists
+ln -sf bash "$INITFS_ROOT/bin/sh"
+
+# Copy essential udev rules
+mkdir -p "$INITFS_ROOT/etc/udev" "$INITFS_ROOT/lib/udev/rules.d"
+[ -f /etc/udev/udev.conf ] && cp /etc/udev/udev.conf "$INITFS_ROOT/etc/udev/"
+cp /lib/udev/rules.d/60-persistent-storage.rules "$INITFS_ROOT/lib/udev/rules.d/" 2>/dev/null || true
+cp /lib/udev/rules.d/50-udev-default.rules "$INITFS_ROOT/lib/udev/rules.d/" 2>/dev/null || true
+
+echo "Creating the init script..."
+cat << 'EOF' > "$INITFS_ROOT/init"
+#!/bin/bash
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /run
+
+udevd --daemon
+udevadm trigger --action=add
+udevadm settle --timeout=10
+
+ROOT=""
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in
+        root=*) ROOT="${arg#root=}" ;;
+    esac
+done
+
+if [[ "$ROOT" =~ ^UUID= ]]; then
+    UUID_VAL="${ROOT#UUID=}"
+    ROOT="/dev/disk/by-uuid/$UUID_VAL"
+fi
+
+if [ -n "$ROOT" ] && [ -b "$ROOT" ]; then
+    e2fsck -p "$ROOT" >/dev/null 2>&1
+else
+    echo "ERROR: Root device $ROOT not found!"
+    exec /bin/bash
+fi
+
+mkdir -p /mnt/root
+mount -o ro "$ROOT" /mnt/root
+
+udevadm control --exit
+
+exec switch_root /mnt/root /sbin/init
+
+exec /bin/bash
+EOF
+
+chmod +x "$INITFS_ROOT/init"
+
+echo ""
+echo "Staging complete in $INITFS_ROOT"
+echo "To pack and write to /boot, run:"
+echo "  doas ./mkinitfs --install"
