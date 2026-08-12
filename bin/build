@@ -10,7 +10,7 @@ purge_la_files() {
     find . -mindepth 2 -maxdepth 3 -type f -name "*.la" -path "*/__staging/*" -delete
 }
 
-build_pkg() {
+pack_package() {
     pkg="$1"
     PORTS_DIR="$(resolve_ports_dir "$pkg")"
     PKG_ROOT="$PORTS_DIR/$pkg"
@@ -21,6 +21,32 @@ build_pkg() {
     . "$PKG_ROOT/BUILD"
 
     echo "===> Building: $PKG_NAME"
+    cd "$PKG_ROOT/$SRC_DIR"
+
+    PKG_STAGING_DIR="$PKG_ROOT/__staging"
+
+    export PKG_DEST="$PKG_STAGING_DIR"
+    package
+
+    # generate install.map
+    (cd "$PKG_STAGING_DIR" &&
+        find . -mindepth 1 -depth | sed 's|^\./||') > "$PKG_ROOT/install.map"
+
+    echo "===> Staged $PKG_NAME in $PKG_STAGING_DIR"
+    cd ../..
+}
+
+build_pkg() {
+    pkg="$1"
+    PORTS_DIR="$(resolve_ports_dir "$pkg")"
+    PKG_ROOT="$PORTS_DIR/$pkg"
+    SRC_DIR="__src"
+
+    # including the BUILD recipe for this package
+    [ ! -f "$PKG_ROOT/BUILD" ] && echo "--> Error: $PKG_ROOT/BUILD missing." && exit 1
+    . "$PKG_ROOT/BUILD"
+
+    echo "===> Installing: $PKG_NAME"
     cd "$PKG_ROOT/$SRC_DIR"
 
     PKG_STAGING_DIR="$PKG_ROOT/__staging"
@@ -47,6 +73,9 @@ case "$cmd" in
     all)
         build_all
         purge_la_files
+        ;;
+    pack)
+        pack_package "$2"
         ;;
     *)
         build_pkg "$cmd"

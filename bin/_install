@@ -4,13 +4,17 @@ set -e
 #DESTDIR="/home/tomrasq/dev/corelinux/dist"
 #DESTDIR="/mnt/corelinux"
 DESTDIR="/"
-PORT_ROOT="/home/tomrasq/dev/corelinux/ports"
 
 cmd="$1"
 pkg="$2"
 
+BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
+export PATH="$BIN_DIR:$PATH"
+
 install_pkg() {
     p="$1"
+    PORT_ROOT="$(resolve_ports_dir "$p")"
+
     map="$PORT_ROOT/$p/install.map"
     staging="$PORT_ROOT/$p/__staging"
 
@@ -24,6 +28,8 @@ install_pkg() {
 
 uninstall_pkg() {
     p="$1"
+    PORT_ROOT="$(resolve_ports_dir "$p")"
+
     map="$PORT_ROOT/$p/install.map"
     
     [ ! -f "$map" ] && echo "--> Error: No map for $p. Nothing to remove." && exit 1
@@ -49,17 +55,8 @@ case "$cmd" in
             fi
         done 
         ;;
-    rm)  
-        if [ "$pkg" = "all" ]; then
-            for p in */ ; do
-                p=${p%/}
-                if [ -f "$PORT_ROOT/$p/install.map" ]; then
-                    uninstall_pkg "$p"
-                fi
-            done
-        else
-            uninstall_pkg "$pkg"
-        fi
+    rm)
+        uninstall_pkg "$pkg"
         ;;
-    *)   install_pkg "$cmd" ;;
+    *)  install_pkg "$cmd" ;;
 esac
