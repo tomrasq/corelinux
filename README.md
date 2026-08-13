@@ -50,33 +50,22 @@ And this is all we need. Freedom.
 
 ## getting started
 
-Corelinux provides a few scripts:
-
-- init_dirs: creates the basic directory tree for a Linux system
-- ports/build: called to compile and package your programs
-- ports/install: install the package into the rootfs
-
-## building order
-
-One of the most important things when building Linux is the order of packages.
-
-From the most basic ones to those which have more dependency on other.
-
-We strongly advise that you follow this sequence:
-
-TODO
-
+Please refer to the guide in [BUILD.md](BUILD.md) so you can have a step-by-step tutorial to build Corelinux from scratch.
 
 ## aknowledgements
 
 Many applications contributed to build my vision about a lean, efficient and minimalist environment.
 
-- suckless
+- suckless dwm, st, etc.
 - sqlite
 - V lang
 - hyprland
 - sway
-... and many more
+- tools like sed, grep, awk, less...
+- tiny core linux
+- puppy linux
+
+and many more.
 
 # license
 

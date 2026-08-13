@@ -1,0 +1,49 @@
+#!/bin/sh
+# bin/ports-audit - Check health of ports tree and output broken packages to FIXME
+
+PORTS_DIR="ports"
+OUTPUT_FILE="FIXME"
+
+if [ ! -d "$PORTS_DIR" ]; then
+    echo "Error: Directory '$PORTS_DIR' not found. Make sure you run this from corelinux root." >&2
+    exit 1
+fi
+
+rm -f "$OUTPUT_FILE"
+
+echo "=== CORELINUX PORTS AUDIT REPORT ===" | tee -a "$OUTPUT_FILE"
+echo "Generated on: $(date)" | tee -a "$OUTPUT_FILE"
+echo "------------------------------------" | tee -a "$OUTPUT_FILE"
+
+total_pkgs=0
+broken_pkgs=0
+
+for pkg_dir in "$PORTS_DIR"/*; do
+    [ -d "$pkg_dir" ] || continue
+    total_pkgs=$((total_pkgs + 1))
+    pkg_name=$(basename "$pkg_dir")
+
+    missing=""
+
+    [ -f "$pkg_dir/BUILD" ]       || missing="$missing [NO_BUILD]"
+    [ -f "$pkg_dir/install.map" ] || missing="$missing [NO_INSTALL_MAP]"
+    
+    # Check for source archive (*.tar.* or *.tgz or *.tbz2)
+    has_tar=0
+    for archive in "$pkg_dir"/*.tar.* "$pkg_dir"/*.tgz "$pkg_dir"/*.tbz2; do
+        [ -f "$archive" ] && has_tar=1 && break
+    done
+    [ $has_tar -eq 0 ]            && missing="$missing [NO_SOURCE_TAR]"
+
+    [ -d "$pkg_dir/__src" ]       || missing="$missing [NO___SRC]"
+    [ -d "$pkg_dir/__staging" ]   || missing="$missing [NO___STAGING]"
+
+    if [ -n "$missing" ]; then
+        broken_pkgs=$((broken_pkgs + 1))
+        printf "%-25s : %s\n" "$pkg_name" "$missing" | tee -a "$OUTPUT_FILE"
+    fi
+done
+
+echo "------------------------------------" | tee -a "$OUTPUT_FILE"
+echo "Summary: $broken_pkgs of $total_pkgs packages need attention." | tee -a "$OUTPUT_FILE"
+echo "Report saved to $OUTPUT_FILE"

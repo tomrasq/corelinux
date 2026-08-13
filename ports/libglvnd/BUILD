@@ -1,14 +1,15 @@
 #!/bin/sh
-# ports/x11/libglvnd/
+# ports/libglvnd/BUILD
 
 PKG_NAME="libglvnd"
-PKG_VERSION="1.7.0"
-PKG_URL="https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v1.7.0/libglvnd-v1.7.0.tar.gz"
+PKG_VERSION="1.2.0"
+PKG_URL="https://github.com/NVIDIA/libglvnd/releases/download/v1.2.0/libglvnd-1.2.0.tar.gz"
 
-build () {
-    true
-}
+build() (
+    meson setup build --prefix=/usr -Dheaders=true
+    ninja -C build
+)
 
-package() {
-    true
-}
+package() (
+    DESTDIR="$PKG_DEST" ninja -C build install
+)

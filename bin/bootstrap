@@ -1,7 +1,13 @@
 #!/bin/sh
+# bin/bootstrap - Initialize root filesystem structure for Corelinux
 
-# Set target path
-export TARGET="./dist"
+# Determine corelinux root dir dynamically
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Target destination (uses $SYSROOT if set by env, or defaults to $ROOT_DIR/dist)
+TARGET="${SYSROOT:-${ROOT_DIR}/dist}"
+
+echo "Bootstrapping system hierarchy in: $TARGET"
 
 # Create the top-level standard hierarchy
 mkdir -p "$TARGET"/{dev,proc,sys,run,tmp,mnt,home,root,boot,usr,var,etc}
@@ -16,11 +22,13 @@ ln -sf "usr/sbin" "$TARGET/sbin"
 ln -sf "usr/lib" "$TARGET/lib"
 ln -sf "usr/lib" "$TARGET/lib64"
 
-mkdir "$TARGET/lib/modules"
+mkdir -p "$TARGET/lib/modules"
 
 # Link /var/run to the modern /run tmpfs
-# ln -sf "../run" "$TARGET/var/run"
+ln -sf "../run" "$TARGET/var/run"
 
 # Set correct permissions for /tmp and /root
-# chmod 1777 "$TARGET/tmp"
-# chmod 700 "$TARGET/root"
+chmod 1777 "$TARGET/tmp"
+chmod 700 "$TARGET/root"
+
+echo "Bootstrap directories created successfully."

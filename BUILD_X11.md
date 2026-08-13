@@ -77,11 +77,13 @@ The classic X toolkits required by legacy apps like xterm.
 
 ## Group 7: Advanced Graphics, GL, and Server Dependencies
 
-- libinput   (requires mtdev, libevdev)
-- mesa       (requires libdrm, libX11, libXext, libXfixes, libxshmfence, spirv-tools)
-- libglvnd   (requires mesa/GL headers)
-- libepoxi   (requires mesa/EGL/GLES)
-- libxcvt    (VESA CVT modelines generator for the X server)
+- libinput     (requires mtdev, libevdev)
+- spirv-trans  -- required to compiled llvm
+- llvm         -- mesa requires it for iris driver because of libclc
+- mesa         (requires libdrm, libX11, libXext, libXfixes, libxshmfence, spirv-tools)
+- libglvnd     (requires mesa/GL headers)
+- libepoxi     (requires mesa/EGL/GLES)
+- libxcvt      (VESA CVT modelines generator for the X server)
 
 ## Group 8: The X Server & Drivers
 
@@ -89,6 +91,13 @@ The server requires almost everything built previously. The libinput driver must
 
 - xlibre-xserver
 - xf86-input-libinput (requires xlibre-xserver SDK headers and libinput)
+
+The `xf86-input-libinput` package is absolutely REQUIRED in order to start the Xorg server.
+
+If it's missing, Xorg will start but keyboard and mouse will be locked, preventing you from even leaving the X session (only a hard reset on power button can do it).
+
+So right after compiling xlibre-xserver, compile and install `xf86-input-libinput` immediately after.
+
 
 ## Group 9: Applications & Utilities
 

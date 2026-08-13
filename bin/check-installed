@@ -1,0 +1,56 @@
+#!/bin/sh
+# bin/check-installed - Audit install.map entries against system root or $SYSROOT
+
+TARGET_ROOT="${SYSROOT:-/}"
+
+check_pkg() {
+    pkg_dir="$1"
+    map_file="$pkg_dir/install.map"
+    pkg_name=$(basename "$pkg_dir")
+
+    if [ ! -f "$map_file" ]; then
+        echo "[$pkg_name] Skipped (No install.map)"
+        return 1
+    fi
+
+    echo "=== Auditing $pkg_name against $TARGET_ROOT ==="
+    missing_count=0
+    present_count=0
+
+    while IFS= read -r rel_path || [ -n "$rel_path" ]; do
+        case "$rel_path" in
+            ""|\#*) continue ;;
+        esac
+
+        full_path="${TARGET_ROOT}/${rel_path}"
+        full_path=$(echo "$full_path" | sed 's#//#/#g')
+
+        if [ -e "$full_path" ] || [ -L "$full_path" ]; then
+            present_count=$((present_count + 1))
+        else
+            echo "  MISSING ON SYSTEM: /$rel_path"
+            missing_count=$((missing_count + 1))
+        fi
+    done < "$map_file"
+
+    echo "  Result: $present_count found, $missing_count missing on system."
+    echo ""
+}
+
+if [ -n "$1" ]; then
+    if [ -d "ports/$1" ]; then
+        check_pkg "ports/$1"
+    elif [ -d "$1" ]; then
+        check_pkg "$1"
+    else
+        echo "Error: Package '$1' not found." >&2
+        exit 1
+    fi
+elif [ -d "ports" ]; then
+    for p in ports/*; do
+        [ -d "$p" ] && check_pkg "$p"
+    done
+else
+    echo "Usage: check-installed [package_name]"
+    exit 1
+fi
