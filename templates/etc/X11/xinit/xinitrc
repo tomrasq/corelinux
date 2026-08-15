@@ -1,5 +1,0 @@
-#!/bin/sh
-
-# source system and user login profiles to export LANG, PATH, etc.
-[ -r /etc/profile ] && . /etc/profile
-[ -r ~/.profile ]   && . ~/.profile

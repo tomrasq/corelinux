@@ -1,0 +1,10 @@
+#!/bin/sh
+
+
+chroot dist /usr/bin/bash
+
+#chroot dist /usr/bin/env -i \
+#    HOME=/root \
+#    TERM="$TERM" \
+#    PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+#    /bin/bash --login

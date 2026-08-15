@@ -1,4 +1,4 @@
-# corelinux
+# Corelinux
 
 Jul, 27 2026
 
@@ -8,7 +8,7 @@ Corelinux is rather a **blueprint** for building your own custom Linux system.
 
 Imagine LFS (*Linux From Scratch*) but already a bit scratched.
 
-## why
+## Why
 
 I was so tired of rolling releases... every week a new shiny thing, made only to drag away my poor mobile's data plan.
 
@@ -26,9 +26,9 @@ To make things worse, every distro has taken political sides, against developers
 
 If difficulty is inevitable, I thought: time to build something new.
 
-Or something more modular, independent.
+Or at least something more modular, independent.
 
-I always postponed this enormous task, but now we have AI.
+I postponed this enormous task for many years, but now we can use AI to accelerate the most boring tasks, like boilerplate scripts and directories, fix erroneous configure steps or even patch code that doesn't compile anymore.
 
 And so I did it: started from scratch, straight from my Artix host.
 
@@ -38,36 +38,38 @@ It's a simple directory structure, with a list of *ports* (I liked this name), w
 
 I created a system of composable scripts, simple BUILD files that I call *recipes*.
 
-The recipe contains all the information to configure, make and install every package.
+Every recipe contains all the information to configure, make and install each package.
 
-It can be customizes with *any* option under the sun.
+It can be customizes with *any* option under the sun, according to your needs.
 
 Of course that took a lot of time testing, non-stop trial-and-error sessions, and a lot of frustration, sweat and tears.
 
-But now it's done, and we all have this paved path for a fully customized Linux build.
+But now it's mostly done (it's a continuos work of improvement), and we all have this paved path for a fully customized Linux build.
 
 And this is all we need. Freedom.
 
-## getting started
+## Setting Started
 
 Please refer to the guide in [BUILD.md](BUILD.md) so you can have a step-by-step tutorial to build Corelinux from scratch.
 
-## aknowledgements
+## Aknowledgements
 
-Many applications contributed to build my vision about a lean, efficient and minimalist environment.
+Many projects brought me inspiration and contributed to build my vision about a lean, efficient and minimalist environment.
 
 - suckless dwm, st, etc.
 - sqlite
-- V lang
 - hyprland
 - sway
 - tools like sed, grep, awk, less...
 - tiny core linux
-- puppy linux
+- alpine linux
+- openbsd
 
-and many more.
+And many, many more.
 
-# license
+# License
 
-I don't care, use it in the way that fits best.
+Corelinux has no license, you can download and use it in the way that fits best.
+
+However, every package has its own license, so make sure to refer to them when appropriate.
 

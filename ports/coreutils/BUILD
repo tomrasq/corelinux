@@ -11,7 +11,7 @@ build() {
                 --disable-nls \
                 --disable-acl \
                 --disable-xattr
-    make
+    make -j4
 }
 
 package() {

@@ -9,14 +9,13 @@ build() (
 
     ./configure \
             --prefix=/usr \
-            --bindir=/bin \
             --sysconfdir=/etc \
             --localstatedir=/var \
             --disable-nls \
             --disable-rpath \
             --without-bash-malloc
 
-    make -j$(nproc)
+    make -j4
 )
 
 package() (

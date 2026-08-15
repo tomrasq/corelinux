@@ -12,7 +12,15 @@ build () {
 
 package () {
     # Install sanitized C headers straight into staging
-    make headers_install INSTALL_HDR_PATH="$PKG_DEST/usr"
+    # cannot avoid the rsync call: if you've rsync installed, uncomment
+    # this line and comment the following cp -r line
+    # make headers_install INSTALL_HDR_PATH="$PKG_DEST/usr" RSYNC="cp -p -r"
+
+    # Create target directory in staging
+    mkdir -p "$PKG_DEST/usr/include"
+
+    # Copy the generated headers directly without invoking rsync
+    cp -r usr/include/* "$PKG_DEST/usr/include/"
 
     # Clean out internal build artifacts/cmd files left behind by the kernel makefile
     find "$PKG_DEST/usr/include" \( -name '.install' -o -name '..install.cmd' \) -delete

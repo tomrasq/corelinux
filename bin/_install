@@ -1,15 +1,28 @@
 #!/bin/sh
 set -e
 
-#DESTDIR="/home/tomrasq/dev/corelinux/dist"
-#DESTDIR="/mnt/corelinux"
-DESTDIR="/"
+# Respect SYSROOT from env; fallback to DESTDIR if set, or default to "/"
+TARGET_DIR="${SYSROOT:-${DESTDIR:-/}}"
+
+# Remove any trailing slash from TARGET_DIR for clean path concatenation
+#TARGET_DIR="${TARGET_DIR%/}"
+
+echo "TARGET DIR $TARGET_DIR"
 
 cmd="$1"
 pkg="$2"
 
 BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 export PATH="$BIN_DIR:$PATH"
+
+confirm() {
+    printf "%s [y/N]: " "$1"
+    read -r answer
+    case "$answer" in
+        [yY]|[yY][eE][sS]) return 0 ;;
+        *) echo "--> Aborted."; exit 0 ;;
+    esac
+}
 
 install_pkg() {
     p="$1"
@@ -20,9 +33,21 @@ install_pkg() {
 
     [ ! -f "$map" ] && echo "--> Error: No map for $p. Build first." && exit 1
 
-    echo "===> Installing $p..."
-    # -a keeps permissions/timestamps; -L follows target symlinks in DESTDIR
-    cp -a --no-preserve=ownership "$staging/." "$DESTDIR/"
+    # Safety check to prevent installing into host root by accident if TARGET_DIR is empty
+    if [ -z "$TARGET_DIR" ]; then
+        echo "--> Error: Target directory is empty!" && exit 1
+    fi
+
+    echo "===> Target installation path: $TARGET_DIR"
+    confirm "Are you sure you want to install '$p' into '$TARGET_DIR'?"
+
+    echo "===> Installing $p into $TARGET_DIR..."
+    
+    # Ensure destination root directory exists
+    mkdir -p "$TARGET_DIR"
+
+    # Copy contents of staging into target sysroot
+    cp -a --no-preserve=ownership "$staging/." "$TARGET_DIR/"
     echo "--> $p installed."
 }
 
@@ -34,29 +59,27 @@ uninstall_pkg() {
     
     [ ! -f "$map" ] && echo "--> Error: No map for $p. Nothing to remove." && exit 1
 
-    echo "===> Uninstalling $p..."
+    echo "===> Target removal path: $TARGET_DIR"
+    confirm "Are you sure you want to remove '$p' from '$TARGET_DIR'?"
+
+    echo "===> Uninstalling $p from $TARGET_DIR..."
     while read -r file; do
-        target="$DESTDIR/$file"
+        # Strip leading slash from file path if present to prevent double slash / host path leaks
+        rel_file="${file#/}"
+        target="$TARGET_DIR/$rel_file"
+
         [ -f "$target" -o -h "$target" ] && rm -f "$target"
         [ -d "$target" ] && rmdir "$target" 2>/dev/null || true
     done < "$map"
-    # rm -f "$map"
+    
     echo "--> $p removed."
 }
 
 case "$cmd" in
-    all) 
-        for p in */ ; do
-            p=${p%/}
-            echo "Checking directory: $p" # Add this
-            if [ -f "$PORT_ROOT/$p/install.map" ]; then
-                echo "Found map for $p, installing..." # Add this
-                install_pkg "$p"
-            fi
-        done 
-        ;;
     rm)
         uninstall_pkg "$pkg"
         ;;
-    *)  install_pkg "$cmd" ;;
+    *)  
+        install_pkg "$cmd" 
+        ;;
 esac

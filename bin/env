@@ -3,6 +3,8 @@
 
 export SYSROOT="${SYSROOT:-}"
 
+export CORELINUX_DIR="$PWD"
+
 if [ -n "$SYSROOT" ]; then
     # Sandbox / Sysroot mode
     export PKG_CONFIG_PATH="${SYSROOT}/usr/lib/pkgconfig:${SYSROOT}/usr/share/pkgconfig"

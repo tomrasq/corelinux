@@ -5,42 +5,39 @@ PKG_NAME="ncurses"
 PKG_VERSION="6.6"
 
 build() (
-    if [ -d build ]; then
-        rm -rf build
-    fi
+    rm -rf build
+    mkdir -p build && cd build
 
-    mkdir -p build
-    cd build
-
-    if [ -e Makefile ]; then
-        make distclean
-    fi
-
-    # CLEAR host LDFLAGS that point to /usr/lib
-    unset LDFLAGS
+    # Append -fPIC without stripping --sysroot from bin/env
+    export CFLAGS="${CFLAGS} -fPIC"
+    export CXXFLAGS="${CXXFLAGS} -fPIC"
 
     ../configure \
-            --prefix=/usr \
-            --with-shared \
-            --with-termlib \
-            --enable-widec \
-            --with-versioned-syms \
-            --enable-pc-files \
-            --without-debug \
-            CFLAGS="-O2 -fPIC" \
-            CXXFLAGS="-O2 -fPIC"
+        --prefix=/usr \
+        --with-shared \
+        --with-termlib \
+        --enable-widec \
+        --enable-overwrite \
+        --with-versioned-syms \
+        --enable-pc-files \
+        --without-debug \
+        --mandir=/usr/share/man
 
-    make CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC"
+    make
 )
 
 package() (
     cd build
-    make DESTDIR="$PKG_DEST" install
+    # Suppress HOME lookup during tic database compilation
+    HOME=/dev/null make DESTDIR="$PKG_DEST" install
 
+    # Nuke home/ if ncurses still tried to create it
+    rm -rf "$PKG_DEST/home"
+
+    # Terminfo pruning logic (keeps image lean for Phase 1)
     local termdir="$PKG_DEST/usr/share/terminfo"
 
     if [ -d "$termdir" ]; then
-        # Prune all top-level single-letter directories EXCEPT x, s, f, l
         find "$termdir" -mindepth 1 -maxdepth 1 -type d \
             ! -name 'x' \
             ! -name 's' \
@@ -48,7 +45,6 @@ package() (
             ! -name 'l' \
             -exec rm -rf {} +
 
-        # Keep only the essentials inside those remaining directories
         find "$termdir" -type f \
             ! -name 'xterm*' \
             ! -name 'st*' \
