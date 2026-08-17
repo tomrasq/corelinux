@@ -20,4 +20,6 @@ build() (
 
 package() (
     make DESTDIR="$PKG_DEST" install
+
+    ln -sf bash "$PKG_DEST/usr/bin/sh"
 )

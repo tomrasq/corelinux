@@ -1,34 +1,38 @@
 #!/bin/bash
+set -e
 
-CORELINUX_ROOT=$(pwd)
+CORELINUX_ROOT="$(pwd)"
+SYSROOT="${SYSROOT:-$CORELINUX_ROOT/dist}"
 INITFS_ROOT="$CORELINUX_ROOT/initramfs"
+OUTPUT_IMG="$SYSROOT/boot/initramfs-corelinux.img"
 
-export PATH="/bin:/sbin:/usr/bin:/usr/sbin:$PATH"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --sysroot) SYSROOT="$2"; shift 2 ;;
+        --output)  OUTPUT_IMG="$2"; shift 2 ;;
+        --install) INSTALL_ONLY=1; shift ;;
+        *) echo "Unknown option $1"; exit 1 ;;
+    esac
+done
 
-OUTPUT_IMG="/boot/initramfs-corelinux-new.img"
+export PATH="$SYSROOT/bin:$SYSROOT/sbin:$SYSROOT/usr/bin:$SYSROOT/usr/sbin:$PATH"
 
-# Check for --install flag (Must be run with root/doas privileges)
-if [ "$1" = "--install" ]; then
+if [ "$INSTALL_ONLY" = "1" ]; then
     if [ ! -d "$INITFS_ROOT" ]; then
         echo "Error: Staging directory $INITFS_ROOT does not exist."
-        echo "Run 'mkinitfs' without flags first!"
         exit 1
     fi
 
-    echo "Creating static device nodes in staging tree..."
+    echo "Creating static device nodes..."
+    mkdir -p "$INITFS_ROOT/dev"
     mknod -m 600 "$INITFS_ROOT/dev/console" c 5 1 2>/dev/null || true
     mknod -m 666 "$INITFS_ROOT/dev/null" c 1 3 2>/dev/null || true
     mknod -m 620 "$INITFS_ROOT/dev/tty1" c 4 1 2>/dev/null || true
 
+    mkdir -p "$(dirname "$OUTPUT_IMG")"
     echo "Packing initramfs to $OUTPUT_IMG..."
     (cd "$INITFS_ROOT" && find . -print0 | cpio --null --create --format=newc | zstd -19 > "$OUTPUT_IMG")
-    
-    if [ $? -eq 0 ]; then
-        echo "Successfully installed $OUTPUT_IMG!"
-    else
-        echo "Failed to write $OUTPUT_IMG"
-        exit 1
-    fi
+    echo "Successfully generated $OUTPUT_IMG!"
     exit 0
 fi
 
@@ -44,64 +48,68 @@ BINARIES=(
     udevd
     udevadm
     e2fsck
+    blkid
 )
 
-# Clean and recreate staging tree
+# Clean and recreate staging tree WITHOUT creating lib64 as a directory
 rm -rf "$INITFS_ROOT"
-mkdir -p "$INITFS_ROOT"/{bin,sbin,dev,etc,lib,mnt,proc,sys,run,usr/bin,usr/sbin}
+mkdir -p "$INITFS_ROOT"/{bin,sbin,dev,etc,lib,mnt/root,proc,sys,run,usr/bin,usr/sbin}
 
-# Create merged-usr and lib64 relative symlinks
+# Create proper UsrMerge relative symlinks
 ln -sf lib "$INITFS_ROOT/lib64"
 ln -sf ../lib "$INITFS_ROOT/usr/lib"
 
-copy_with_libs() {
-    local bin="$1"
-    local bin_path
-
-    bin_path=$(command -v "$bin" 2>/dev/null)
-    [ -z "$bin_path" ] && echo "Executable $bin not found!" && return 1
-
-    echo "Copying $bin_path"
-    
-    # Mirror real binary path (e.g. /sbin/udevd -> initramfs/sbin/udevd)
-    local dest_bin_dir="$INITFS_ROOT$(dirname "$bin_path")"
-    mkdir -p "$dest_bin_dir"
-    cp -L "$bin_path" "$dest_bin_dir/"
-
-    # Create RELATIVE symlink in /bin if binary lives in /sbin
-    if [ "$(dirname "$bin_path")" != "/bin" ]; then
-        mkdir -p "$INITFS_ROOT/bin"
-        ln -sf "../sbin/$bin" "$INITFS_ROOT/bin/$bin"
-    fi
-
-    # Resolve dynamic shared dependencies including ld-linux
-    ldd "$bin_path" 2>/dev/null | awk '{print $1 " " $3}' | grep -o '/lib[^ ]*' | while read -r lib; do
-        if [ -f "$lib" ]; then
-            local dir_path="$INITFS_ROOT$(dirname "$lib")"
-            mkdir -p "$dir_path"
-            cp -L "$lib" "$dir_path/" 2>/dev/null || true
-        fi
-    done
-}
-
-echo "Populating initramfs binaries and libraries..."
+echo "Populating initramfs binaries and shared libraries from SYSROOT ($SYSROOT)..."
 
 for bin in "${BINARIES[@]}"; do
-    copy_with_libs "$bin"
+    bin_path=""
+    for dir in /bin /sbin /usr/bin /usr/sbin; do
+        if [ -f "$SYSROOT$dir/$bin" ]; then
+            bin_path="$dir/$bin"
+            break
+        fi
+    done
+
+    if [ -z "$bin_path" ]; then
+        echo "Warning: Executable $bin not found in SYSROOT!"
+        continue
+    fi
+
+    echo "Staging $bin_path"
+    mkdir -p "$INITFS_ROOT$(dirname "$bin_path")"
+    cp -L "$SYSROOT$bin_path" "$INITFS_ROOT$bin_path"
+
+    # Mirror symlink to /bin if binary lives outside /bin
+    if [ "$(dirname "$bin_path")" != "/bin" ]; then
+        mkdir -p "$INITFS_ROOT/bin"
+        ln -sf "..$bin_path" "$INITFS_ROOT/bin/$bin" 2>/dev/null || true
+    fi
+
+    # Parse libraries using ldd re-based on SYSROOT
+    LD_LIBRARY_PATH="$SYSROOT/lib:$SYSROOT/lib64:$SYSROOT/usr/lib:$SYSROOT/usr/lib64" \
+    ldd "$SYSROOT$bin_path" 2>/dev/null | grep -o '/[^ ]*' | while read -r lib; do
+        rel_lib="${lib#$SYSROOT}"
+        
+        if [ -f "$SYSROOT$rel_lib" ]; then
+            # Direct all libraries into /lib (since lib64 is a symlink to lib)
+            lib_name=$(basename "$rel_lib")
+            cp -L "$SYSROOT$rel_lib" "$INITFS_ROOT/lib/$lib_name" 2>/dev/null || true
+        fi
+    done
 done
 
-# Ensure explicit copy of dynamic linkers
-[ -f /lib64/ld-linux-x86-64.so.2 ] && cp -L /lib64/ld-linux-x86-64.so.2 "$INITFS_ROOT/lib/" 2>/dev/null || true
-[ -f /lib/ld-linux-x86-64.so.2 ] && cp -L /lib/ld-linux-x86-64.so.2 "$INITFS_ROOT/lib/" 2>/dev/null || true
+# Copy explicit dynamic linkers into /lib
+cp -L "$SYSROOT"/lib/ld-linux* "$INITFS_ROOT/lib/" 2>/dev/null || true
+cp -L "$SYSROOT"/lib64/ld-linux* "$INITFS_ROOT/lib/" 2>/dev/null || true
 
-# Ensure /bin/sh symlink exists
+# Symlink bash to sh
 ln -sf bash "$INITFS_ROOT/bin/sh"
 
 # Copy essential udev rules
 mkdir -p "$INITFS_ROOT/etc/udev" "$INITFS_ROOT/lib/udev/rules.d"
-[ -f /etc/udev/udev.conf ] && cp /etc/udev/udev.conf "$INITFS_ROOT/etc/udev/"
-cp /lib/udev/rules.d/60-persistent-storage.rules "$INITFS_ROOT/lib/udev/rules.d/" 2>/dev/null || true
-cp /lib/udev/rules.d/50-udev-default.rules "$INITFS_ROOT/lib/udev/rules.d/" 2>/dev/null || true
+[ -f "$SYSROOT/etc/udev/udev.conf" ] && cp "$SYSROOT/etc/udev/udev.conf" "$INITFS_ROOT/etc/udev/"
+cp "$SYSROOT"/lib/udev/rules.d/60-persistent-storage.rules "$INITFS_ROOT/lib/udev/rules.d/" 2>/dev/null || true
+cp "$SYSROOT"/lib/udev/rules.d/50-udev-default.rules "$INITFS_ROOT/lib/udev/rules.d/" 2>/dev/null || true
 
 echo "Creating the init script..."
 cat << 'EOF' > "$INITFS_ROOT/init"
@@ -114,7 +122,8 @@ mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs tmpfs /run
 
-udevd --daemon
+echo "[INITRAMFS] Starting udev daemon..."
+udevd --daemon 2>/dev/null || eudevd --daemon 2>/dev/null
 udevadm trigger --action=add
 udevadm settle --timeout=10
 
@@ -127,21 +136,29 @@ done
 
 if [[ "$ROOT" =~ ^UUID= ]]; then
     UUID_VAL="${ROOT#UUID=}"
-    ROOT="/dev/disk/by-uuid/$UUID_VAL"
+    ROOT=$(blkid -U "$UUID_VAL" 2>/dev/null || echo "/dev/disk/by-uuid/$UUID_VAL")
+fi
+
+if [ -n "$ROOT" ] && [ ! -b "$ROOT" ]; then
+    echo "[INITRAMFS] Waiting for root device $ROOT..."
+    sleep 3
 fi
 
 if [ -n "$ROOT" ] && [ -b "$ROOT" ]; then
-    e2fsck -p "$ROOT" >/dev/null 2>&1
+    echo "[INITRAMFS] Running filesystem check on $ROOT..."
+    e2fsck -p "$ROOT" >/dev/null 2>&1 || true
 else
-    echo "ERROR: Root device $ROOT not found!"
+    echo "[INITRAMFS ERROR] Root device $ROOT not found!"
     exec /bin/bash
 fi
 
 mkdir -p /mnt/root
-mount -o ro "$ROOT" /mnt/root
+echo "[INITRAMFS] Mounting root filesystem..."
+mount -o rw "$ROOT" /mnt/root
 
-udevadm control --exit
+udevadm control --exit 2>/dev/null || true
 
+echo "[INITRAMFS] Switching root to target system..."
 exec switch_root /mnt/root /sbin/init
 
 exec /bin/bash
@@ -149,7 +166,4 @@ EOF
 
 chmod +x "$INITFS_ROOT/init"
 
-echo ""
 echo "Staging complete in $INITFS_ROOT"
-echo "To pack and write to /boot, run:"
-echo "  doas ./mkinitfs --install"

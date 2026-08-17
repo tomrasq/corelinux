@@ -11,6 +11,7 @@ build() (
         ./autogen.sh
     fi
 
+    CFLAGS="-O2 -pipe" \
     # disabling vlock so pam is not required
     ./configure \
         --prefix=/usr \
@@ -18,6 +19,7 @@ build() (
         --localstatedir=/var \
         --datadir=/usr/share/kbd \
         --disable-vlock \
+        --disable-xkb \
         --disable-tests \
         --disable-nls \
         --disable-static

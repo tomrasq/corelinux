@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+import getpass
+import hashlib
+import secrets
+import string
+
+
+def generate_shadow_hash():
+    password = getpass.getpass("Password: ")
+    if not password:
+        print("Error: Password cannot be empty.")
+        return
+
+    # Generate a secure 16-character salt
+    alphabet = string.ascii_letters + string.digits
+    salt = "".join(secrets.choice(alphabet) for _ in range(16))
+
+    # Compute SHA-512 digest
+    h = hashlib.sha512((salt + password).encode("utf-8")).hexdigest()
+
+    # Format standard $6$ shadow hash
+    shadow_hash = f"$6${salt}${h}"
+
+    print(f"Hash:\n{shadow_hash}")
+
+
+if __name__ == "__main__":
+    generate_shadow_hash()

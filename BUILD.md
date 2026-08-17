@@ -30,6 +30,13 @@ Before starting the build process, ensure your host environment contains the sta
 - gzip
 - bzip2
 - patch
+- gperf
+- python3
+- doas or sudo
+
+> NOTE about doas: if you've sude installed, replace all commands that required privileged access with it.
+
+Also verify you've an active internet connection to download the packages.
 
 ---
 
@@ -39,8 +46,19 @@ Export your build environment variables and initialize the base directory struct
 
 ```
 export SYSROOT="$(pwd)/dist"
+
 . bin/env
+
 bin/bootstrap
+```
+
+Check the `dist/` folder to ensure that all directories were successfully created:
+
+It should produce something like:
+
+```
+[corelinux]$ ls dist/
+bin  boot  dev  etc  home  lib  lib64  mnt  proc  root  run  sbin  sys  tmp  usr  var
 ```
 
 > IMPORTANT: Setting SYSROOT guarantees that all compiled packages stage cleanly into corelinux/dist (your target sysroot) rather than targeting your host system\'s root directory (/).
@@ -64,7 +82,7 @@ Notice that, for `fetch` work properly, every package needs a `PKG_URL` set corr
 
 This downloads the archive, saves it as `source.tar.gz`, and extracts it into the working directory `__src`.
 
-The build() and package() functions defined inside each port\'s BUILD recipe execute within __src.
+The `build()` and `package()` functions defined inside each port\'s BUILD recipe execute within __src.
 
 To compile and stage a package into $SYSROOT:
 
@@ -80,7 +98,7 @@ Example: `build coreutils`
 
 ### Phase 1: Minimal Base
 
-> Goal: Build a minimal runtime environment capable of spawning a clean, isolated root shell inside dist/.
+In this initial phrase, our goal is to build a minimal runtime environment capable of spawning a clean, isolated root shell inside `dist/`.
 
 #### Planning Your Target Kernel Version
 
@@ -94,6 +112,8 @@ Before compiling `linux-headers`, decide on the specific kernel version you inte
 
 
 #### 1. Base Runtime, Auth, Shell & Core Tools
+
+The first package is `linux-headers`. Make sure to match the chosen kernel version that will be required in Phase 3 of this guide.
 
 - linux-headers
 - glibc
@@ -125,7 +145,7 @@ Congratulations, your basic rootfs is now complete. Let's make it bootable on th
 
 ### Phase 2: Boot Tools And Hardware Support
 
-> Goal: Add hardware initialization tools, compile a Linux kernel, build an initramfs, and stage GRUB to transform dist/ into a fully bootable USB installation.
+Now it's time to add hardware initialization tools, compile a Linux kernel, build an initramfs, and stage GRUB to transform `dist/` into a fully bootable USB installation.
 
 #### 1. Init System & Process Control
 
@@ -135,26 +155,30 @@ Congratulations, your basic rootfs is now complete. Let's make it bootable on th
 
 > NOTE on `sysvinit`: I've chosen it because it's probably the most simple init system available. If you need something more robust or modern, you can pick one of openrc, runit or even a more ~bloated~ complete solution like... systemd.
 
-TODO check for additional steps on sysvinit: templates installation on /etc and so on.
-
 
 #### 2. Hardware, Devices & Module Management
 
+- zstd              -> kmod needs it to uncompress modules
 - kmod              -> provides lsmod, modprobe, insmod
+- gperf             -> required by eudev, needs to be installed in the host system
 - eudev / udev      -> device node creation and dynamic hotplugging
+- bzip2             -> required for kbd
+- xz                -> required for kbd
 - kbd               -> console keymaps, terminal fonts, and keyboard layout support
 - pciutils          -> provides lspci for hardware discovery
 - usbutils          -> provides lsusb for runtime USB bus inspection
 
+
 #### 3. Bootloader Infrastructure
 
-- grub (configured with EFI and legacy BIOS target support)
+- grub          -> configured for UEFI in this guide
 
 ---
 
 ### Phase 3: Kernel, Initramfs & USB Storage Target
 
 With the essential hardware and boot utilities staged inside `dist/`, prepare the live kernel image and bootable USB medium.
+
 
 #### Step 1: Compile the Linux Kernel & Install Modules
 
@@ -185,79 +209,161 @@ This command inspects your host's currently loaded modules (lsmod) and automatic
 > Note on Storage Controllers: If you plan to boot Corelinux from an NVMe drive or specific host hardware, ensure the NVMe block driver (CONFIG_BLK_DEV_NVME) and your disk controller drivers are explicitly set to built-in (=y) rather than modules (=m), or included in your initramfs. Otherwise, the kernel won't be able to mount the root filesystem at boot!
 
 
-2. Install the kernel image and compiled modules directly into `dist/`:
+2. Compile and install the kernel image and modules directly into `dist/`:
 
 ```
 make -j$(nproc)
+
 make modules_install INSTALL_MOD_PATH="$SYSROOT"
-cp arch/x86/boot/bzImage "$SYSROOT/boot/vmlinuz-corelinux"
+
+cp arch/x86/boot/bzImage "$SYSROOT/boot/vmlinuz-linux-5.19.17"
 ```
+
+> NOTE update the `5.19.17` number with the version of your choice.
+
 
 #### Step 2: Generate the Initramfs Image
 
-Generate the compressed initial RAM filesystem using Corelinux\'s mkinitfs tool:
+Generate the compressed initial RAM filesystem using Corelinux\'s `mkinitfs` tool:
 
 ```
-mkinitfs --sysroot "$SYSROOT" --output "$SYSROOT/boot/initramfs-corelinux.img"
+mkinitfs --sysroot "$SYSROOT" --output "$SYSROOT/boot/initramfs-corelinux.img" --install
 ```
 
-#### Step 3: Partition & Format the Target USB Drive
+#### Step 3: Partition & Format the Target USB Drive (fdisk)
 
-Identify your target USB device (e.g., /dev/sdX). Verify the device path carefully to avoid overwriting host data.
+Identify your USB block device using `fdisk -l` or `lsblk` (e.g., /dev/sdX). Double-check the device node to avoid overwriting host drives.
 
-```
-parted -s /dev/sdX mklabel gpt
-parted -s /dev/sdX mkpart ESP fat32 1MiB 101MiB
-parted -s /dev/sdX set 1 boot on
-parted -s /dev/sdX mkpart primary ext4 101MiB 100%
-
-mkfs.vfat -F32 /dev/sdX1
-mkfs.ext4 -F /dev/sdX2
-```
-
-#### Step 4: Transfer dist/ to USB Target
-
-Mount the USB root partition and copy the staged system:
+Run `fdisk` interactively on your drive:
 
 ```
-mkdir -p /mnt/target
-mount /dev/sdX2 /mnt/target
-mkdir -p /mnt/target/boot
-mount /dev/sdX1 /mnt/target/boot
-
-cp -a "$SYSROOT/." /mnt/target/
+$ doas fdisk /dev/sdX
 ```
 
-#### Step 5: Install GRUB & Configure Boot Rules
+Follow these exact key sequences inside `fdisk`:
 
-Install the bootloader binaries to the USB drive and create /boot/grub/grub.cfg:
+1. Create a GPT partition table:
+   - Type 'g' and press Enter.
+
+2. Create the EFI System Partition (ESP):
+   - Type 'n' -> Press Enter (Partition 1).
+   - First sector: Press Enter (default 2048).
+   - Last sector: Type '+512M' and press Enter.
+   - Change partition type: Type 't' -> Type '1' (EFI System).
+
+3. Create the Root Partition:
+   - Type 'n' -> Press Enter (Partition 2).
+   - First sector: Press Enter (default).
+   - Last sector: Press Enter (uses remaining disk space).
+
+4. Save and exit:
+   - Type 'w' and press Enter to write changes to disk.
+
+Now format the newly created partitions:
 
 ```
-grub-install --target=x86_64-efi \
-             --efi-directory=/mnt/target/boot \
-             --boot-directory=/mnt/target/boot \
-             --removable /dev/sdX
+$ doas mkfs.vfat -F32 /dev/sdX1
+$ doas mkfs.ext4 -F /dev/sdX2
+```
 
-cat << \EOF > /mnt/target/boot/grub/grub.cfg
-set default=0
-set timeout=3
+#### Step 4: Create the Root User and Group
 
-menuentry "Corelinux (Bare-Metal)" {
-    linux /vmlinuz-corelinux root=/dev/sdX2 rw quiet
-    initrd /initramfs-corelinux.img
-}
+First create the `passwd` and `group` files:
+```
+cat << 'EOF' > "$SYSROOT/etc/passwd"
+root:x:0:0:root:/root:/bin/sh
 EOF
 
-umount -R /mnt/target
+cat << 'EOF' > "$SYSROOT/etc/group"
+root:x:0:
+EOF
+
+chmod 644 "$SYSROOT/etc/passwd" "$SYSROOT/etc/group"
 ```
 
-At this stage, you can unmount the USB stick and boot directly into Corelinux on bare-metal hardware or via QEMU!
+Create a hash for the root password with `hash-pw` utility and add the generated hash to the shadow file:
+
+```
+HASH=$(hash-pw | tail -n 1)
+
+echo "root:${HASH}:19800:0:99999:7:::" > "$SYSROOT/etc/shadow"
+
+chmod 600 "$SYSROOT/etc/shadow"
+```
+
+#### Step 5: Install GRUB & Configure Bootloader
+
+Install GRUB to the mounted USB drive and set up the boot configuration (replace sdX with your USB device e.g. sda1)
+
+```
+$ grub-install --target=x86_64-efi \
+               --efi-directory="$SYSROOT/boot" \
+               --boot-directory="$SYSROOT/boot" \
+               --bootloader-id=corelinux \
+               --modules="part_gpt fat ext2 normal configfile search search_fs_uuid linux" \
+               --removable \
+               --no-nvram \
+               --recheck \
+               --debug
+```
+
+A template is provided so you can easily edit and use it as your main Grub configuration.
+
+It's located ate `templates/boot/grub/grub.cfg.template`.
+
+Edit the template menu entries with the information about your UUID root partition, also fixing the kernel `vmlinuz-linux-x.x.x` with the correct version.
+
+Use the command `blkid` to see the correct UUID for your root partition:
+
+```
+$ doas blkid /dev/sdX
+```
+
+Finally, copy the configuration to your device. Inside `corelinux/` directory:
+
+```
+cp templates/boot/grub/grub.cfg.template $SYSROOT/boot/grub/grub.cfg
+```
+
+> NOTE remember to check the Grub menu entries to match exactly your kernel and partition UUID.
+
+In the next step we'll copy all the files to your USB device.
+
+
+#### Step 6: Mount USB & Sync dist/ Payload
+
+Mount the formatted target partitions onto a temporary location, then copy your fully staged `dist/` tree 
+(which already contains `/boot/vmlinuz-linux-5.19.17` and `/boot/initramfs-corelinux.img`):
+
+```
+$ mkdir -p /mnt/corelinux
+$ mount /dev/sdX2 /mnt/corelinux
+
+$ mkdir -p /mnt/corelinux/boot
+$ mount /dev/sdX1 /mnt/corelinux/boot
+
+```
+
+Finally, copy all files from dist to your new root mount point:
+```
+$ doas cp -a --chown=root:root "$SYSROOT/." /mnt/corelinux/
+```
+
+Done. You're ready to reboot into your brand new Corelinux.
+
+Umount the USB partition:
+
+```
+$ doas umount -R /mnt/corelinux
+```
+
+At this stage, you may be able to unmount the USB stick and boot directly into Corelinux.
 
 ---
 
-### Phase 4: Native Toolchain & Self-Hosting ("The Full System")
+### Phase 4: Native Toolchain & Self-Hosting
 
-Goal: Achieve total independence from the host build environment by compiling a native toolchain directly within Corelinux.
+The goal here is to achieve independence from the host build environment by compiling a native toolchain directly within Corelinux.
 
 #### 1. Math Libraries & Core Compiler Infrastructure
 
@@ -279,7 +385,6 @@ Goal: Achieve total independence from the host build environment by compiling a 
 
 #### 3. Build Automations & Compression Utilities
 
-- zstd
 - xz
 - bzip2
 - lz4
@@ -310,7 +415,8 @@ Goal: Achieve total independence from the host build environment by compiling a 
 - python
 - ruby
 - git
-
+- wpa_supplicant
+- dhcpcd
 
 ## Congratulations
 
