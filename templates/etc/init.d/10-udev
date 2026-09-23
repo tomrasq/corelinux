@@ -10,7 +10,7 @@ start_udev_daemon () {
 
     # Wait for all events to be processed before proceeding--
     # activate if needed, not required though
-    #/usr/bin/udevadm settle
+    /usr/bin/udevadm settle
 }
 
 stop_udev_daemon () {

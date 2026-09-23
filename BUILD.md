@@ -1,6 +1,10 @@
+---
+layout: "pages"
+---
+
 # Building Corelinux
 
--Last update: Aug 12 2026*
+*&mdash;Last update: Aug 18 2026*
 
 This is a non-extensive guide on bootstrapping your build of Corelinux.
 
@@ -11,6 +15,18 @@ That will make your life much easier because many tricks were already applied be
 Sometimes one or another will require minor fixes or adjustments for your use case (e.g. prefix installation, etc.).
 
 Here we adopted safe defaults according to the initial structure of directories built by Corelinux scripts.
+
+### Conventions
+
+Code that should be executed in the terminal follows the format:
+
+```
+$ command
+```
+
+Where `$` just represents your terminal, as regular user.
+
+Many commands require a priliveged or root user, so they may appear either starting with `#` or `$ doas`. If you use `sudo` instead, just replace `doas` accordingly.
 
 ## Setting Up the Build Environment
 
@@ -45,11 +61,11 @@ Also verify you've an active internet connection to download the packages.
 Export your build environment variables and initialize the base directory structure before compiling any ports:
 
 ```
-export SYSROOT="$(pwd)/dist"
+$ export SYSROOT="$(pwd)/dist"
 
-. bin/env
+$ . bin/env
 
-bin/bootstrap
+$ bin/bootstrap
 ```
 
 Check the `dist/` folder to ensure that all directories were successfully created:
@@ -57,7 +73,7 @@ Check the `dist/` folder to ensure that all directories were successfully create
 It should produce something like:
 
 ```
-[corelinux]$ ls dist/
+$ ls dist/
 bin  boot  dev  etc  home  lib  lib64  mnt  proc  root  run  sbin  sys  tmp  usr  var
 ```
 
@@ -84,10 +100,10 @@ This downloads the archive, saves it as `source.tar.gz`, and extracts it into th
 
 The `build()` and `package()` functions defined inside each port\'s BUILD recipe execute within __src.
 
-To compile and stage a package into $SYSROOT:
+To compile and stage a package into `$SYSROOT`:
 
 ```
-corelinux $ build <package_name>
+$ build <package_name>
 ```
 
 Example: `build coreutils`
@@ -130,7 +146,7 @@ The first package is `linux-headers`. Make sure to match the chosen kernel versi
 Verify SYSROOT points to your `dist/` directory and test your initial environment:
 
 ```
-corelinux $ cl-chroot
+$ cl-chroot
 ```
 
 If you land at a root shell prompt, your base runtime is functional:
@@ -158,16 +174,36 @@ Now it's time to add hardware initialization tools, compile a Linux kernel, buil
 
 #### 2. Hardware, Devices & Module Management
 
-- zstd              -> kmod needs it to uncompress modules
-- kmod              -> provides lsmod, modprobe, insmod
-- gperf             -> required by eudev, needs to be installed in the host system
-- eudev / udev      -> device node creation and dynamic hotplugging
-- bzip2             -> required for kbd
-- xz                -> required for kbd
-- kbd               -> console keymaps, terminal fonts, and keyboard layout support
-- pciutils          -> provides lspci for hardware discovery
-- usbutils          -> provides lsusb for runtime USB bus inspection
+- zstd
+- kmod
+- gperf
+- eudev / udev
+- bzip2
+- xz
+- kbd
 
+**Optional**:
+
+- pciutils
+- usbutils
+
+Quick explanation about each one:
+
+**zstd** - compression lib, kmod needs it to uncompress kernel modules
+
+**kmod** - provides the utilities `lsmod`, `modprobe`, `insmod` and others
+
+**gperf** - is required by eudev, needs to be installed in the host system
+
+**eudev** - device node creation and dynamic hotplugging
+
+**bzip2, xz** - compression libs required by kbd
+
+**kbd** - console keymaps, terminal fonts and keyboard layout support
+
+**pciutils** - provides lspci for hardware discovery
+
+**usbutils** - provides lsusb for runtime USB bus inspection
 
 #### 3. Bootloader Infrastructure
 
@@ -188,20 +224,19 @@ Make sure to match the kernel version with that from the `linux-headers` package
 
 In case you need a different kernel version, be sure to download and re-compile it.
 
-1. Configure the Linux kernel source for your target architecture (make menuconfig). Ensure built-in or module support for:
+Configure the Linux kernel source for your target architecture (make menuconfig). Ensure built-in or module support for:
 
-   - EFI Framebuffer & VESA console
-   - USB Mass Storage & USB HID / input drivers
-   - ext4 filesystem support
-   - Devtmpfs auto-mount (CONFIG_DEVTMPFS_MOUNT)
-
+- EFI Framebuffer & VESA console
+- USB Mass Storage & USB HID / input drivers
+- ext4 filesystem support
+- Devtmpfs auto-mount (CONFIG_DEVTMPFS_MOUNT)
 
 **Tip: Streamlining Kernel Configuration**
 
 To avoid manually hunting down every module your machine needs, run:
 
 ```
-make localmodconfig
+$ make localmodconfig
 ```
 
 This command inspects your host's currently loaded modules (lsmod) and automatically selects them inside your `.config` file, cutting down build times and configuration guesswork.
@@ -209,14 +244,14 @@ This command inspects your host's currently loaded modules (lsmod) and automatic
 > Note on Storage Controllers: If you plan to boot Corelinux from an NVMe drive or specific host hardware, ensure the NVMe block driver (CONFIG_BLK_DEV_NVME) and your disk controller drivers are explicitly set to built-in (=y) rather than modules (=m), or included in your initramfs. Otherwise, the kernel won't be able to mount the root filesystem at boot!
 
 
-2. Compile and install the kernel image and modules directly into `dist/`:
+Compile and install the kernel image and modules directly into `dist/`:
 
 ```
-make -j$(nproc)
+$ make -j$(nproc)
 
-make modules_install INSTALL_MOD_PATH="$SYSROOT"
+$ make modules_install INSTALL_MOD_PATH="$SYSROOT"
 
-cp arch/x86/boot/bzImage "$SYSROOT/boot/vmlinuz-linux-5.19.17"
+$ cp arch/x86/boot/bzImage "$SYSROOT/boot/vmlinuz-linux-5.19.17"
 ```
 
 > NOTE update the `5.19.17` number with the version of your choice.
@@ -227,7 +262,7 @@ cp arch/x86/boot/bzImage "$SYSROOT/boot/vmlinuz-linux-5.19.17"
 Generate the compressed initial RAM filesystem using Corelinux\'s `mkinitfs` tool:
 
 ```
-mkinitfs --sysroot "$SYSROOT" --output "$SYSROOT/boot/initramfs-corelinux.img" --install
+$ mkinitfs --sysroot "$SYSROOT" --output "$SYSROOT/boot/initramfs-corelinux.img" --install
 ```
 
 #### Step 3: Partition & Format the Target USB Drive (fdisk)
@@ -262,7 +297,7 @@ Follow these exact key sequences inside `fdisk`:
 Now format the newly created partitions:
 
 ```
-$ doas mkfs.vfat -F32 /dev/sdX1
+$ doas mkfs.fat -F32 /dev/sdX1
 $ doas mkfs.ext4 -F /dev/sdX2
 ```
 
@@ -270,25 +305,45 @@ $ doas mkfs.ext4 -F /dev/sdX2
 
 First create the `passwd` and `group` files:
 ```
-cat << 'EOF' > "$SYSROOT/etc/passwd"
+$ cat << 'EOF' > "$SYSROOT/etc/passwd"
 root:x:0:0:root:/root:/bin/sh
 EOF
 
-cat << 'EOF' > "$SYSROOT/etc/group"
+$ cat << 'EOF' > "$SYSROOT/etc/group"
 root:x:0:
 EOF
 
-chmod 644 "$SYSROOT/etc/passwd" "$SYSROOT/etc/group"
+$ chmod 644 "$SYSROOT/etc/passwd" "$SYSROOT/etc/group"
 ```
 
 Create a hash for the root password with `hash-pw` utility and add the generated hash to the shadow file:
 
 ```
-HASH=$(hash-pw | tail -n 1)
+$ HASH=$(hash-pw | tail -n 1)
 
-echo "root:${HASH}:19800:0:99999:7:::" > "$SYSROOT/etc/shadow"
+$ echo "root:${HASH}:19800:0:99999:7:::" > "$SYSROOT/etc/shadow"
 
-chmod 600 "$SYSROOT/etc/shadow"
+$ chmod 600 "$SYSROOT/etc/shadow"
+```
+
+#### Step 5: Mount USB & Sync dist/ Payload
+
+Mount the formatted target partitions onto a temporary location, then copy your fully staged `dist/` tree
+(which already contains `/boot/vmlinuz-linux-5.19.17` and `/boot/initramfs-corelinux.img`):
+
+```
+$ doas mkdir -p /mnt/corelinux
+$ doas mount /dev/sdX2 /mnt/corelinux
+
+$ doas mkdir -p /mnt/corelinux/boot
+$ doas mount /dev/sdX1 /mnt/corelinux/boot
+
+```
+
+Finally, copy all files from dist to your new root mount point:
+```
+$ doas cp -a "$SYSROOT/*" /mnt/corelinux/
+$ doas chown -R root:root /mnt/corelinux
 ```
 
 #### Step 5: Install GRUB & Configure Bootloader
@@ -296,9 +351,9 @@ chmod 600 "$SYSROOT/etc/shadow"
 Install GRUB to the mounted USB drive and set up the boot configuration (replace sdX with your USB device e.g. sda1)
 
 ```
-$ grub-install --target=x86_64-efi \
-               --efi-directory="$SYSROOT/boot" \
-               --boot-directory="$SYSROOT/boot" \
+$ doas grub-install --target=x86_64-efi \
+               --efi-directory="/mnt/corelinux/boot" \
+               --boot-directory="/mnt/corelinux/boot" \
                --bootloader-id=corelinux \
                --modules="part_gpt fat ext2 normal configfile search search_fs_uuid linux" \
                --removable \
@@ -311,42 +366,18 @@ A template is provided so you can easily edit and use it as your main Grub confi
 
 It's located ate `templates/boot/grub/grub.cfg.template`.
 
+Copy the configuration to your device. From `corelinux/` directory:
+
+```
+$ doas cp templates/boot/grub/grub.cfg.template $SYSROOT/boot/grub/grub.cfg
+```
+
 Edit the template menu entries with the information about your UUID root partition, also fixing the kernel `vmlinuz-linux-x.x.x` with the correct version.
 
 Use the command `blkid` to see the correct UUID for your root partition:
 
 ```
 $ doas blkid /dev/sdX
-```
-
-Finally, copy the configuration to your device. Inside `corelinux/` directory:
-
-```
-cp templates/boot/grub/grub.cfg.template $SYSROOT/boot/grub/grub.cfg
-```
-
-> NOTE remember to check the Grub menu entries to match exactly your kernel and partition UUID.
-
-In the next step we'll copy all the files to your USB device.
-
-
-#### Step 6: Mount USB & Sync dist/ Payload
-
-Mount the formatted target partitions onto a temporary location, then copy your fully staged `dist/` tree 
-(which already contains `/boot/vmlinuz-linux-5.19.17` and `/boot/initramfs-corelinux.img`):
-
-```
-$ mkdir -p /mnt/corelinux
-$ mount /dev/sdX2 /mnt/corelinux
-
-$ mkdir -p /mnt/corelinux/boot
-$ mount /dev/sdX1 /mnt/corelinux/boot
-
-```
-
-Finally, copy all files from dist to your new root mount point:
-```
-$ doas cp -a --chown=root:root "$SYSROOT/." /mnt/corelinux/
 ```
 
 Done. You're ready to reboot into your brand new Corelinux.
