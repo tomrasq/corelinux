@@ -28,7 +28,7 @@ This file contains instructions for building the package, in general:
 
 Also, Corelinux provides a few building scripts to facilitate the process.
 
-For example, after the `BUILD` file is correctly set up, we can call the sequence:
+As an example, after the `BUILD` file is correctly set up, we can call the sequence:
 
 ```
 corelinux $ fetch <package-name>
@@ -41,7 +41,7 @@ That will grab the package from the `PKG_URL` address, unpack the tar file, comp
 
 ## Setting Started
 
-Please refer to the guide in [BUILD.md](BUILD.md) so you can have a step-by-step tutorial to build Corelinux from scratch.
+Please refer to the detailed [building guide](https://grumpydog.dev/projects/corelinux/docs/build/) so you can have a step-by-step tutorial to setup Corelinux from scratch.
 
 ## Why
 
