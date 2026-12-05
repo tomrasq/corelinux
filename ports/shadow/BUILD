@@ -18,8 +18,8 @@ build() (
             --disable-logind \
             --disable-nls \
             --with-libcrypt \
+            --with-libpam \
             --without-libbsd \
-            --without-libpam \
             --without-selinux \
             --without-nologin \
             --without-acl \
