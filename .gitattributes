@@ -1,0 +1,4 @@
+# Corelinux port BUILD files are POSIX shell scripts, not Bazel/Starlark.
+# Without this, GitHub Linguist classifies every extension-less "BUILD" file
+# as Starlark and reports the whole repository as Starlark.
+ports/**/BUILD linguist-language=Shell
