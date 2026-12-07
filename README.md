@@ -35,9 +35,11 @@ corelinux $ doas _install <package-name>
 
 That will grab the package from the `PKG_URL` address, unpack the tar file, compile and finally install it on the system's root. 
 
-## Setting Started
+## Getting Started
 
-Please refer to the detailed [building guide](BUILD.md) so you can have a step-by-step tutorial to setup Corelinux from scratch.
+Please refer to the [building guide](BUILD.md), which is a step-by-step tutorial to setup Corelinux from scratch.
+
+There's also instructions for building a full bootable root filesystem (e.g. on a USB stick).
 
 ## Why
 
