@@ -12,13 +12,9 @@ Imagine LFS (*Linux From Scratch*) but already a bit scratched.
 
 Corelinux takes a different approach to how we install applications and software.
 
-Nothing new really, but those are organized as *ports*.
+Nothing new really, but those are organized as *ports*. In a very simplistic way, there's a directory `ports/` which holds all the packages to be installed.
 
-In a very simplistic way, there's a directory `ports/` which holds all the packages to be installed.
-
-Some are required to build a fully bootable system, others are optional and can be installed at any time.
-
-Every port has a file name `BUILD` in it, similar to the `APKBUILD` files in Alpine.
+Some are required to build a fully bootable system, others are optional and can be installed at any time. Every port has a file name `BUILD` on it, similar to the `APKBUILD` files in Alpine.
 
 This file contains instructions for building the package, in general:
 
@@ -28,7 +24,7 @@ This file contains instructions for building the package, in general:
 
 Also, Corelinux provides a few building scripts to facilitate the process.
 
-As an example, after the `BUILD` file is correctly set up, we can call the sequence:
+To illustrate this, after the `BUILD` file is correctly set up, we can call the sequence:
 
 ```
 corelinux $ fetch <package-name>
