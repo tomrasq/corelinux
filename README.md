@@ -37,7 +37,7 @@ That will grab the package from the `PKG_URL` address, unpack the tar file, comp
 
 ## Setting Started
 
-Please refer to the detailed [building guide](https://grumpydog.dev/projects/corelinux/docs/build/) so you can have a step-by-step tutorial to setup Corelinux from scratch.
+Please refer to the detailed [building guide](BUILD.md) so you can have a step-by-step tutorial to setup Corelinux from scratch.
 
 ## Why
 
